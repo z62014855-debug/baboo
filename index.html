@@ -1,256 +1,505 @@
+
 <!DOCTYPE html>
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>2차원 도플러 효과 실험실</title>
+<title>2차원 도플러 효과 시뮬레이터</title>
 <style>
-:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#182230;background:#f3f6fa}
-*{box-sizing:border-box}
-body{margin:0;padding:18px}
-main{max-width:1100px;margin:auto}
-h1{font-size:clamp(23px,4vw,32px);margin:4px 0 6px}
-.sub{color:#526174;margin:0 0 18px}
-.panel{background:#fff;border:1px solid #dce4ed;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #1322380a}
-canvas{display:block;width:100%;height:auto;background:#fbfdff;border:1px solid #dce4ed;border-radius:10px;touch-action:pan-y}
-.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-button{border:0;border-radius:9px;padding:10px 15px;background:#2463eb;color:white;font-weight:650;cursor:pointer}
-button.secondary{background:#e8eef7;color:#1e2b3b}
-button:focus-visible,input:focus-visible{outline:3px solid #8bb6ff;outline-offset:2px}
-.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
-.control{padding:11px;border:1px solid #e2e8f0;border-radius:10px}
-.control label{display:flex;justify-content:space-between;gap:8px;font-weight:650;font-size:14px}
-.control input{width:100%;margin:12px 0 3px;accent-color:#2463eb}
-.val{font-variant-numeric:tabular-nums;color:#2456bd}
-.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
-.metric{background:#f5f8fc;border-radius:10px;padding:12px}
-.metric .k{font-size:13px;color:#5a6879}
-.metric .v{font-size:23px;font-weight:750;margin-top:3px;font-variant-numeric:tabular-nums}
-.formula{font-size:clamp(18px,3vw,23px);text-align:center;padding:14px;background:#f5f8fc;border-radius:10px;overflow-x:auto}
-.note{font-size:14px;color:#526174;line-height:1.6}
-.status{font-weight:700;margin-top:10px}
-.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:#526174;margin-top:9px}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
-@media(max-width:560px){body{padding:10px}.panel{padding:12px}}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+  background: #f3f6fa;
+  color: #172033;
+}
+h1 { text-align: center; font-size: 25px; }
+.container {
+  max-width: 1100px;
+  margin: auto;
+}
+.panel {
+  background: white;
+  padding: 18px;
+  margin: 14px 0;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px #00000012;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fbfdff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+.controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(230px,1fr));
+  gap: 14px;
+}
+.control {
+  padding: 10px;
+  background: #f8fafc;
+  border-radius: 8px;
+}
+label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  margin-bottom: 7px;
+}
+input[type=range] { width: 100%; }
+button {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 7px;
+  background: #2563eb;
+  color: white;
+  cursor: pointer;
+  margin: 4px;
+  font-size: 14px;
+}
+button.secondary { background: #475569; }
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(160px,1fr));
+  gap: 10px;
+}
+.metric {
+  padding: 14px;
+  background: #eff6ff;
+  border-radius: 8px;
+  text-align: center;
+}
+.metric strong {
+  display: block;
+  font-size: 22px;
+  margin-top: 7px;
+}
+.small {
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.6;
+}
 </style>
 </head>
 <body>
-<main>
-  <h1>🔊 2차원 도플러 효과 실험실</h1>
-  <p class="sub">음원과 관찰자의 위치·속도를 바꾸며 관찰 진동수 변화를 확인해 보자.</p>
+<div class="container">
 
-  <section class="panel">
-    <canvas id="scene" width="1000" height="510" aria-label="음원, 관찰자, 소리 파면을 보여 주는 2차원 시뮬레이션"></canvas>
-    <div class="legend">
-      <span><i class="dot" style="background:#e45757"></i>음원</span>
-      <span><i class="dot" style="background:#2474df"></i>관찰자</span>
-      <span>○ 소리의 파면</span>
-      <span>화살표: 속도 방향</span>
-    </div>
-    <div class="actions">
-      <button id="play">▶ 시작</button>
-      <button class="secondary" id="reset">↺ 처음으로</button>
-      <button class="secondary" id="pause">Ⅱ 정지</button>
-    </div>
-    <p class="note">파면은 음원이 일정한 시간 간격으로 소리를 낸다고 보고, 각 파면이 음속 340m/s로 퍼지는 모습을 느리게 보여 줍니다. 실제 움직임과 파면의 속도 비율은 유지됩니다.</p>
-  </section>
+<h1>2차원 도플러 효과 시뮬레이터</h1>
 
-  <section class="panel">
-    <h2>위치 조절 (m)</h2>
-    <div class="controls">
-      <div class="control"><label>음원 x 위치 <span class="val" id="sxv"></span></label><input id="sx" type="range" min="-8" max="2" step=".1" value="-4"></div>
-      <div class="control"><label>음원 y 위치 <span class="val" id="syv"></span></label><input id="sy" type="range" min="-4" max="4" step=".1" value="0"></div>
-      <div class="control"><label>관찰자 x 위치 <span class="val" id="oxv"></span></label><input id="ox" type="range" min="-2" max="8" step=".1" value="4"></div>
-      <div class="control"><label>관찰자 y 위치 <span class="val" id="oyv"></span></label><input id="oy" type="range" min="-4" max="4" step=".1" value="0"></div>
-    </div>
-  </section>
+<div class="panel">
+  <canvas id="scene" width="1000" height="560"></canvas>
+  <p class="small">
+    빨간색: 음원 / 파란색: 관찰자 / 파란 원: 음파의 파면<br>
+    좌표축에서 음원과 관찰자의 위치 및 이동 방향을 확인할 수 있어.
+  </p>
+  <button id="start">재생</button>
+  <button id="pause" class="secondary">일시정지</button>
+  <button id="reset" class="secondary">초기화</button>
+</div>
 
-  <section class="panel">
-    <h2>속도 조절 (m/s)</h2>
-    <p class="note">오른쪽(+)·위쪽(+) 방향입니다. 음수는 왼쪽·아래쪽 방향입니다.</p>
-    <div class="controls">
-      <div class="control"><label>음원 x방향 속도 <span class="val" id="vsxv"></span></label><input id="vsx" type="range" min="-50" max="50" step="1" value="0"></div>
-      <div class="control"><label>음원 y방향 속도 <span class="val" id="vsyv"></span></label><input id="vsy" type="range" min="-50" max="50" step="1" value="0"></div>
-      <div class="control"><label>관찰자 x방향 속도 <span class="val" id="voxv"></span></label><input id="vox" type="range" min="-50" max="50" step="1" value="-10"></div>
-      <div class="control"><label>관찰자 y방향 속도 <span class="val" id="voyv"></span></label><input id="voy" type="range" min="-50" max="50" step="1" value="0"></div>
-    </div>
-    <div class="control" style="margin-top:12px">
-      <label>음원이 내는 진동수 <span class="val" id="fv"></span></label>
-      <input id="f" type="range" min="20" max="1000" step="10" value="500">
-    </div>
-  </section>
+<div class="panel">
+<h3>위치 조절</h3>
+<div class="controls">
+  <div class="control">
+    <label>음원 x좌표 <span id="sxv"></span></label>
+    <input id="sx" type="range" min="-8" max="8" step="0.1" value="-4">
+  </div>
+  <div class="control">
+    <label>음원 y좌표 <span id="syv"></span></label>
+    <input id="sy" type="range" min="-4" max="4" step="0.1" value="0">
+  </div>
+  <div class="control">
+    <label>관찰자 x좌표 <span id="oxv"></span></label>
+    <input id="ox" type="range" min="-8" max="8" step="0.1" value="4">
+  </div>
+  <div class="control">
+    <label>관찰자 y좌표 <span id="oyv"></span></label>
+    <input id="oy" type="range" min="-4" max="4" step="0.1" value="0">
+  </div>
+</div>
+</div>
 
-  <section class="panel">
-    <h2>실시간 측정값</h2>
-    <div class="metrics">
-      <div class="metric"><div class="k">음원 진동수</div><div class="v" id="fsource">500 Hz</div></div>
-      <div class="metric"><div class="k">관찰 진동수</div><div class="v" id="fobs">515 Hz</div></div>
-      <div class="metric"><div class="k">음속</div><div class="v">340 m/s</div></div>
-      <div class="metric"><div class="k">접근 상대속도</div><div class="v" id="vapp">10.0 m/s</div></div>
-      <div class="metric"><div class="k">음원 속도의 시선 방향 성분 (uₛ)</div><div class="v" id="us">0.0 m/s</div></div>
-      <div class="metric"><div class="k">관찰자 속도의 시선 방향 성분 (uₒ)</div><div class="v" id="uo">-10.0 m/s</div></div>
-    </div>
-    <p class="status" id="status">관찰자가 음원에 접근 중이야. 관찰 진동수가 더 높아져!</p>
-  </section>
+<div class="panel">
+<h3>속도 조절 (m/s)</h3>
+<div class="controls">
+  <div class="control">
+    <label>음원 x방향 속도 <span id="vsxv"></span></label>
+    <input id="vsx" type="range" min="-50" max="50" value="0">
+  </div>
+  <div class="control">
+    <label>음원 y방향 속도 <span id="vsyv"></span></label>
+    <input id="vsy" type="range" min="-50" max="50" value="0">
+  </div>
+  <div class="control">
+    <label>관찰자 x방향 속도 <span id="voxv"></span></label>
+    <input id="vox" type="range" min="-50" max="50" value="-10">
+  </div>
+  <div class="control">
+    <label>관찰자 y방향 속도 <span id="voyv"></span></label>
+    <input id="voy" type="range" min="-50" max="50" value="0">
+  </div>
+</div>
+</div>
 
-  <section class="panel">
-    <h2>사용한 물리 원리</h2>
-    <div class="formula">\( f' = f \\times \\dfrac{340-u_o}{340-u_s} \)</div>
-    <p class="note">
-      <b>uₛ</b>: 음원 속도 중 음원에서 관찰자로 향하는 방향의 성분<br>
-      <b>uₒ</b>: 관찰자 속도 중 음원에서 관찰자로 향하는 방향의 성분<br>
-      <b>접근 상대속도</b> = uₛ − uₒ (양수이면 가까워지고, 음수이면 멀어짐)
-    </p>
-    <p class="note">
-      이 식은 음속이 일정한 정지한 공기 속에서, 현재 순간의 음원-관찰자 방향으로 속도를 분해해 계산하는 고등학교 수준의 순간 도플러 효과 모델입니다. 음원과 관찰자가 움직이면 그 방향도 매 순간 다시 계산합니다. 실제 소리의 도달 지연까지 정밀하게 추적하는 모델은 아닙니다.
-    </p>
-  </section>
-</main>
+<div class="panel">
+<h3>소리 설정</h3>
+<div class="control">
+  <label>음원의 진동수 <span id="freqv"></span></label>
+  <input id="freq" type="range" min="20" max="1000" value="500">
+</div>
+<p>음속: <strong>340 m/s (고정)</strong></p>
+</div>
+
+<div class="panel">
+<h3>계산 결과</h3>
+<div class="metrics">
+  <div class="metric">음원 진동수<strong id="sourceFreq">500 Hz</strong></div>
+  <div class="metric">관측 진동수<strong id="observedFreq">515 Hz</strong></div>
+  <div class="metric">접근 상대속도<strong id="approach">10 m/s</strong></div>
+  <div class="metric">음원 방향 속도성분<strong id="us">0 m/s</strong></div>
+  <div class="metric">관찰자 방향 속도성분<strong id="uo">-10 m/s</strong></div>
+</div>
+<p class="small">
+  접근 상대속도가 양수이면 서로 가까워지고, 음수이면 서로 멀어져.
+  관측 진동수는 음원과 관찰자를 잇는 방향의 속도 성분으로 계산해.
+</p>
+</div>
+
+<div class="panel">
+<h3>사용한 공식</h3>
+<p>
+관측 진동수:
+<strong>f' = f × (340 - uo) / (340 - us)</strong>
+</p>
+<p class="small">
+us: 음원의 시선 방향 속도 성분<br>
+uo: 관찰자의 시선 방향 속도 성분<br>
+f: 음원 진동수<br>
+f': 관찰자가 듣는 진동수
+</p>
+</div>
+
+</div>
+
 <script>
-(() => {
-  "use strict";
-  const c = 340;
-  const visualTimeScale = 0.05; // 실제 시간보다 느리게 보여 주되, 모든 속도에 같은 배율 적용
-  const canvas = document.getElementById("scene");
-  const ctx = canvas.getContext("2d");
-  const $ = id => document.getElementById(id);
-  const ids = ["sx","sy","ox","oy","vsx","vsy","vox","voy","f"];
-  let running = false, simTime = 0, lastFrame = 0;
-  let S0 = {x:-4,y:0}, O0 = {x:4,y:0};
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d");
 
-  const val = id => Number($(id).value);
-  const state = () => ({
-    S:{x:val("sx"),y:val("sy")},
-    O:{x:val("ox"),y:val("oy")},
-    Vs:{x:val("vsx"),y:val("vsy")},
-    Vo:{x:val("vox"),y:val("voy")},
-    f:val("f")
+const $ = id => document.getElementById(id);
+
+const initial = {
+  sx:-4, sy:0, ox:4, oy:0,
+  vsx:0, vsy:0, vox:-10, voy:0,
+  freq:500
+};
+
+let simTime = 0;
+let running = false;
+let lastTime = 0;
+
+const c = 340;
+const visualTimeScale = 0.05;
+const scale = 48;
+const centerX = canvas.width / 2;
+const centerY = canvas.height / 2;
+
+let S = {x:initial.sx, y:initial.sy};
+let O = {x:initial.ox, y:initial.oy};
+
+function readValues() {
+  return {
+    S:{x:+$("sx").value,y:+$("sy").value},
+    O:{x:+$("ox").value,y:+$("oy").value},
+    Vs:{x:+$("vsx").value,y:+$("vsy").value},
+    Vo:{x:+$("vox").value,y:+$("voy").value},
+    f:+$("freq").value
+  };
+}
+
+function setInputs(values) {
+  for (const key in values) {
+    $(key).value = values[key];
+  }
+  updateLabels();
+}
+
+function updateLabels() {
+  const ids = ["sx","sy","ox","oy","vsx","vsy","vox","voy","freq"];
+  ids.forEach(id => {
+    $(id+"v").textContent = $(id).value +
+      (id === "freq" ? " Hz" : id.startsWith("v") ? " m/s" : "");
   });
-  const fmt = n => (Math.abs(n)<0.05 ? 0 : n).toFixed(1);
-  function updateLabels(){
-    ids.forEach(id=>{
-      const suffix = id==="f" ? " Hz" : (["sx","sy","ox","oy"].includes(id) ? " m" : " m/s");
-      $(id+"v").textContent = val(id)+suffix;
-    });
-  }
-  function effectiveVelocity(pos, velocity, xId, yId){
-    const vxBlocked=(pos.x<=Number($(xId).min)+1e-8 && velocity.x<0) ||
-                    (pos.x>=Number($(xId).max)-1e-8 && velocity.x>0);
-    const vyBlocked=(pos.y<=Number($(yId).min)+1e-8 && velocity.y<0) ||
-                    (pos.y>=Number($(yId).max)-1e-8 && velocity.y>0);
-    return {x:vxBlocked?0:velocity.x, y:vyBlocked?0:velocity.y};
-  }
-  function metrics(){
-    const q=state(), dx=q.O.x-q.S.x, dy=q.O.y-q.S.y;
-    const d=Math.hypot(dx,dy);
-    const nx=d>1e-8?dx/d:1, ny=d>1e-8?dy/d:0;
-    const Vs=effectiveVelocity(q.S,q.Vs,"sx","sy");
-    const Vo=effectiveVelocity(q.O,q.Vo,"ox","oy");
-    const us=Vs.x*nx+Vs.y*ny;
-    const uo=Vo.x*nx+Vo.y*ny;
-    const approach=us-uo;
-    const denominator=c-us;
-    const observed=q.f*(c-uo)/denominator;
-    $("fsource").textContent=q.f+" Hz";
-    $("fobs").textContent=Math.round(observed)+" Hz";
-    $("vapp").textContent=fmt(approach)+" m/s";
-    $("us").textContent=fmt(us)+" m/s";
-    $("uo").textContent=fmt(uo)+" m/s";
-    $("status").textContent=approach>0.05
-      ?"서로 가까워지는 중이야. 관찰 진동수가 음원 진동수보다 높아져!"
-      :approach<-.05
-      ?"서로 멀어지는 중이야. 관찰 진동수가 음원 진동수보다 낮아져!"
-      :"현재 순간에는 두 물체 사이의 거리가 거의 변하지 않아. 순간 도플러 이동이 거의 없어.";
-    return {q,nx,ny,us,uo,approach,observed};
-  }
-  function worldToCanvas(x,y){
-    const scale=38;
-    return {x:canvas.width/2+x*scale,y:canvas.height/2-y*scale};
-  }
-  function drawArrow(from,to,color){
-    const a=worldToCanvas(from.x,from.y), b=worldToCanvas(to.x,to.y);
-    const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy);
-    if(L<2)return;
-    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=3;
-    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
-    const ang=Math.atan2(dy,dx), h=10;
-    ctx.beginPath();ctx.moveTo(b.x,b.y);
-    ctx.lineTo(b.x-h*Math.cos(ang-.45),b.y-h*Math.sin(ang-.45));
-    ctx.lineTo(b.x-h*Math.cos(ang+.45),b.y-h*Math.sin(ang+.45));
-    ctx.closePath();ctx.fill();
-  }
-  function draw(){
-    const m=metrics(),q=m.q;
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    // 격자 및 축
-    const center=worldToCanvas(0,0), scale=38;
-    ctx.strokeStyle="#e8edf4";ctx.lineWidth=1;
-    for(let x=center.x%scale;x<canvas.width;x+=scale){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke();}
-    for(let y=center.y%scale;y<canvas.height;y+=scale){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke();}
-    ctx.strokeStyle="#8998aa";ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.moveTo(0,center.y);ctx.lineTo(canvas.width,center.y);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(center.x,0);ctx.lineTo(center.x,canvas.height);ctx.stroke();
-    ctx.fillStyle="#536273";ctx.font="13px system-ui";
-    ctx.fillText("x (m)",canvas.width-55,center.y-9);ctx.fillText("y (m)",center.x+9,18);
+}
 
-    // 현재 위치의 파면은 최근 14개만 표시. 각 원은 방출 시점의 음원 위치에서 c*경과시간만큼 퍼짐.
-    const period=1/q.f;
-    for(let k=3;k>=0;k--){
-      const age=k*period;
-      const emitT=simTime-age;
-      if(emitT<0)continue;
-      const Vs=effectiveVelocity(q.S,q.Vs,"sx","sy");\n      const cx=q.S.x-Vs.x*age, cy=q.S.y-Vs.y*age;
-      const p=worldToCanvas(cx,cy), radius=c*age*scale;
-      ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);
-      ctx.strokeStyle=`rgba(48,132,205,${Math.max(.18,.52-k*.08)})`;
-      ctx.lineWidth=1.6;ctx.stroke();
+function unitVector(a,b) {
+  const dx = b.x-a.x;
+  const dy = b.y-a.y;
+  const d = Math.hypot(dx,dy);
+  if (d < 0.0001) return {x:1,y:0};
+  return {x:dx/d,y:dy/d};
+}
+
+function calculate() {
+  const q = readValues();
+  const n = unitVector(q.S,q.O);
+
+  const us = q.Vs.x*n.x + q.Vs.y*n.y;
+  const uo = q.Vo.x*n.x + q.Vo.y*n.y;
+
+  const approach = us - uo;
+  const denominator = c-us;
+
+  let observed = q.f;
+  if (Math.abs(denominator) > 0.001) {
+    observed = q.f*(c-uo)/denominator;
+  }
+
+  $("sourceFreq").textContent = q.f.toFixed(0)+" Hz";
+  $("observedFreq").textContent = observed.toFixed(1)+" Hz";
+  $("approach").textContent = approach.toFixed(1)+" m/s";
+  $("us").textContent = us.toFixed(1)+" m/s";
+  $("uo").textContent = uo.toFixed(1)+" m/s";
+
+  return {q,n,us,uo,approach,observed};
+}
+
+function worldToCanvas(x,y) {
+  return {
+    x:centerX+x*scale,
+    y:centerY-y*scale
+  };
+}
+
+function drawArrow(x1,y1,x2,y2,color) {
+  const a = worldToCanvas(x1,y1);
+  const b = worldToCanvas(x2,y2);
+
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(a.x,a.y);
+  ctx.lineTo(b.x,b.y);
+  ctx.stroke();
+
+  const angle = Math.atan2(b.y-a.y,b.x-a.x);
+  const size = 10;
+
+  ctx.beginPath();
+  ctx.moveTo(b.x,b.y);
+  ctx.lineTo(
+    b.x-size*Math.cos(angle-0.5),
+    b.y-size*Math.sin(angle-0.5)
+  );
+  ctx.lineTo(
+    b.x-size*Math.cos(angle+0.5),
+    b.y-size*Math.sin(angle+0.5)
+  );
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawGrid() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 1;
+
+  for(let x=-10;x<=10;x++) {
+    const p = worldToCanvas(x,0);
+    ctx.beginPath();
+    ctx.moveTo(p.x,0);
+    ctx.lineTo(p.x,canvas.height);
+    ctx.stroke();
+  }
+
+  for(let y=-5;y<=5;y++) {
+    const p = worldToCanvas(0,y);
+    ctx.beginPath();
+    ctx.moveTo(0,p.y);
+    ctx.lineTo(canvas.width,p.y);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 2;
+
+  ctx.beginPath();
+  ctx.moveTo(0,centerY);
+  ctx.lineTo(canvas.width,centerY);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(centerX,0);
+  ctx.lineTo(centerX,canvas.height);
+  ctx.stroke();
+
+  ctx.fillStyle = "#334155";
+  ctx.font = "14px Arial";
+
+  for(let x=-10;x<=10;x+=2) {
+    const p=worldToCanvas(x,0);
+    ctx.fillText(x,p.x+4,centerY+18);
+  }
+
+  for(let y=-4;y<=4;y+=2) {
+    if(y===0) continue;
+    const p=worldToCanvas(0,y);
+    ctx.fillText(y,centerX+7,p.y-5);
+  }
+
+  ctx.fillText("X",canvas.width-20,centerY-10);
+  ctx.fillText("Y",centerX+10,18);
+}
+
+function draw() {
+  drawGrid();
+
+  const result = calculate();
+  const q = result.q;
+
+  const source = worldToCanvas(S.x,S.y);
+  const observer = worldToCanvas(O.x,O.y);
+
+  // 음원과 관찰자를 잇는 직선
+  ctx.strokeStyle = "#94a3b8";
+  ctx.setLineDash([7,6]);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(source.x,source.y);
+  ctx.lineTo(observer.x,observer.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 파면 표시
+  const period = 1/q.f;
+  const phase = simTime % period;
+
+  for(let k=3;k>=0;k--) {
+    const age = phase+k*period;
+
+    const cx = S.x-q.Vs.x*visualTimeScale*age;
+    const cy = S.y-q.Vs.y*visualTimeScale*age;
+    const p = worldToCanvas(cx,cy);
+    const radius = c*visualTimeScale*age*scale;
+
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,radius,0,Math.PI*2);
+    ctx.strokeStyle = "rgba(37,99,235,0.55)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // 음원
+  ctx.beginPath();
+  ctx.arc(source.x,source.y,12,0,Math.PI*2);
+  ctx.fillStyle = "#ef4444";
+  ctx.fill();
+
+  ctx.fillStyle = "#991b1b";
+  ctx.font = "bold 16px Arial";
+  ctx.fillText("음원",source.x+15,source.y-15);
+
+  // 관찰자
+  ctx.beginPath();
+  ctx.arc(observer.x,observer.y,12,0,Math.PI*2);
+  ctx.fillStyle = "#2563eb";
+  ctx.fill();
+
+  ctx.fillStyle = "#1d4ed8";
+  ctx.fillText("관찰자",observer.x+15,observer.y-15);
+
+  // 속도 화살표
+  const arrowLength = 0.06;
+
+  drawArrow(
+    S.x,S.y,
+    S.x+q.Vs.x*arrowLength,
+    S.y+q.Vs.y*arrowLength,
+    "#dc2626"
+  );
+
+  drawArrow(
+    O.x,O.y,
+    O.x+q.Vo.x*arrowLength,
+    O.y+q.Vo.y*arrowLength,
+    "#2563eb"
+  );
+}
+
+function updatePositions(dt) {
+  const q=readValues();
+
+  S.x += q.Vs.x*visualTimeScale*dt;
+  S.y += q.Vs.y*visualTimeScale*dt;
+  O.x += q.Vo.x*visualTimeScale*dt;
+  O.y += q.Vo.y*visualTimeScale*dt;
+
+  // 화면 밖으로 나가면 반대편으로 돌아오도록 처리
+  if(S.x>9) S.x=-9;
+  if(S.x<-9) S.x=9;
+  if(S.y>4.5) S.y=-4.5;
+  if(S.y<-4.5) S.y=4.5;
+
+  if(O.x>9) O.x=-9;
+  if(O.x<-9) O.x=9;
+  if(O.y>4.5) O.y=-4.5;
+  if(O.y<-4.5) O.y=4.5;
+}
+
+function frame(timestamp) {
+  if(!running) return;
+
+  if(!lastTime) lastTime=timestamp;
+  const dt=Math.min((timestamp-lastTime)/1000,0.05);
+  lastTime=timestamp;
+
+  simTime += dt;
+  updatePositions(dt);
+  draw();
+
+  requestAnimationFrame(frame);
+}
+
+$("start").addEventListener("click",()=>{
+  if(running) return;
+  running=true;
+  lastTime=0;
+  requestAnimationFrame(frame);
+});
+
+$("pause").addEventListener("click",()=>{
+  running=false;
+  lastTime=0;
+});
+
+$("reset").addEventListener("click",()=>{
+  running=false;
+  simTime=0;
+  setInputs(initial);
+  S={x:initial.sx,y:initial.sy};
+  O={x:initial.ox,y:initial.oy};
+  draw();
+});
+
+["sx","sy","ox","oy","vsx","vsy","vox","voy","freq"].forEach(id=>{
+  $(id).addEventListener("input",()=>{
+    if(["sx","sy","ox","oy"].includes(id) && !running) {
+      const q=readValues();
+      S={...q.S};
+      O={...q.O};
     }
-    // 시선 방향
-    const s=worldToCanvas(q.S.x,q.S.y),o=worldToCanvas(q.O.x,q.O.y);
-    ctx.setLineDash([7,6]);ctx.strokeStyle="#8794a5";ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(o.x,o.y);ctx.stroke();ctx.setLineDash([]);
-    // 속도 화살표(표시 길이는 가독성을 위한 축척)
-    drawArrow(q.S,{x:q.S.x+q.Vs.x*.08,y:q.S.y+q.Vs.y*.08},"#d64b4b");
-    drawArrow(q.O,{x:q.O.x+q.Vo.x*.08,y:q.O.y+q.Vo.y*.08},"#2474df");
-    // 음원과 관찰자
-    ctx.fillStyle="#e45757";ctx.beginPath();ctx.arc(s.x,s.y,12,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle="#2474df";ctx.beginPath();ctx.arc(o.x,o.y,12,0,Math.PI*2);ctx.fill();
-    ctx.font="bold 15px system-ui";ctx.fillStyle="#263445";
-    ctx.fillText("음원",s.x-15,s.y-20);ctx.fillText("관찰자",o.x-25,o.y-20);
-    ctx.font="13px system-ui";ctx.fillStyle="#536273";
-    ctx.fillText(`S(${q.S.x.toFixed(1)}, ${q.S.y.toFixed(1)})`,s.x+15,s.y+18);
-    ctx.fillText(`O(${q.O.x.toFixed(1)}, ${q.O.y.toFixed(1)})`,o.x+15,o.y+18);
-  }
-  function frame(timestamp){
-    if(!running)return;
-    if(!lastFrame)lastFrame=timestamp;
-    const dt=Math.min((timestamp-lastFrame)/1000,.05);
-    lastFrame=timestamp;
-    const q=state();
-    simTime+=dt*visualTimeScale;
-    ["S","O"].forEach(which=>{
-      const pos=which==="S"?q.S:q.O, v=which==="S"?q.Vs:q.Vo;
-      const xId=which==="S"?"sx":"ox",yId=which==="S"?"sy":"oy";
-      const nx=pos.x+v.x*dt*visualTimeScale, ny=pos.y+v.y*dt*visualTimeScale;
-      // 슬라이더 범위 안에서만 위치가 움직이도록 제한
-      const x=Math.max(Number($(xId).min),Math.min(Number($(xId).max),nx));
-      const y=Math.max(Number($(yId).min),Math.min(Number($(yId).max),ny));
-      $(xId).value=x;$(yId).value=y;
-    });
-    updateLabels();draw();
-    requestAnimationFrame(frame);
-  }
-  $("play").addEventListener("click",()=>{if(!running){running=true;lastFrame=0;requestAnimationFrame(frame);}});
-  $("pause").addEventListener("click",()=>{running=false;lastFrame=0;});
-  $("reset").addEventListener("click",()=>{
-    running=false;lastFrame=0;simTime=0;
-    $("sx").value=-4;$("sy").value=0;$("ox").value=4;$("oy").value=0;
-    $("vsx").value=0;$("vsy").value=0;$("vox").value=-10;$("voy").value=0;$("f").value=500;
-    updateLabels();draw();
+    updateLabels();
+    draw();
   });
-  ids.forEach(id=>$(id).addEventListener("input",()=>{updateLabels();draw();}));
-  updateLabels();draw();
-})();
+});
+
+setInputs(initial);
+draw();
 </script>
 </body>
 </html>
